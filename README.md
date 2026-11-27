@@ -27,6 +27,10 @@ gazebo_ur3_off4mm_spiral.csv
 
 Your own CSV needs a time column and a force column (`f_axial`, `f_lateral` or `force`); other headers can be mapped with `--cols`. Add `--json -` to any `analyze` or `compare` for strict JSON on stdout (non-finite values become `null`), and `python3 -m forcetrace` works without installing the script.
 
+## In the browser
+
+`web/index.html` runs the same Python package in the browser through Pyodide (numpy and matplotlib, no server, nothing uploaded): pick a CSV and get the metrics table, the annotated force plot and the contact map. Two bundled examples (a spiral-search insertion and a no-search jam, both from the Gazebo UR3). Serve the folder with any static host (`python3 -m http.server -d web`, or GitHub Pages); `web/build.sh` refreshes the copied sources. Tested in headless Chrome: both examples match the command line, a bad file gives a readable error. Column mapping (`--cols`) and the animation are not in the page.
+
 ## All commands
 
 ```bash

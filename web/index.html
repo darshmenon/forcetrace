@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>forcetrace in the browser</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#fafafa; --fg:#1b1b1b; --mut:#666; --card:#fff; --line:#ddd; --acc:#1f6feb; --err:#c62828; --warn:#e68a00; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15171a; --fg:#e8e8e8; --mut:#9aa; --card:#1e2125; --line:#33373d; --acc:#6ea8ff; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; } p.sub { color:var(--mut); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; margin:12px 0; }
+  button, label.btn { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; margin:0 6px 6px 0; display:inline-block; }
+  button.alt { background:transparent; color:var(--acc); border:1px solid var(--acc); }
+  button:disabled { opacity:.5; cursor:default; }
+  input[type=file] { display:none; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; font:13px/1.4 ui-monospace, monospace; margin:8px 0 0; }
+  img { max-width:100%; border:1px solid var(--line); border-radius:6px; margin-top:10px; }
+  #status { color:var(--mut); } .err { color:var(--err); } small { color:var(--mut); }
+  summary { cursor:pointer; color:var(--mut); }
+</style>
+</head>
+<body>
+<main>
+  <h1>forcetrace in the browser</h1>
+  <p class="sub">Contact-force metrics and plots for a manipulation run (peg-in-hole, insertion, pressing). Runs entirely in your browser (Python via Pyodide): your file is not uploaded anywhere.</p>
+
+  <div class="card">
+    <label class="btn">Choose a CSV<input id="file" type="file" accept=".csv,text/csv"></label>
+    <button class="alt" id="ex-spiral">Example: 4 mm offset, spiral search (Gazebo UR3)</button>
+    <button class="alt" id="ex-plain">Example: 4 mm offset, no search (Gazebo UR3)</button>
+    <div><small>CSV: a time column, axial and lateral force (or |F|) and optionally depth and mode columns. Map other names with the same <code>--cols</code> rules as the command line (not in this page yet).</small></div>
+    <div id="status">Loading Python (about 10 MB, once)...</div>
+  </div>
+
+  <div class="card" id="out" hidden>
+    <strong id="title"></strong>
+    <pre id="report"></pre>
+    <img id="plot" alt="force plot"><img id="map" alt="contact map">
+  </div>
+  <p><small>forcetrace is open source: <a href="https://github.com/darshmenon/forcetrace">github.com/darshmenon/forcetrace</a>. The page runs the same Python package as the command line.</small></p>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const FILES = ["__init__", "io", "metrics", "plot", "viz", "cli"];
+const $ = id => document.getElementById(id);
+let py = null;
+
+async function boot() {
+  try {
+    py = await loadPyodide();
+    await py.loadPackage(["numpy", "matplotlib"]);
+    py.FS.mkdir("/pkg"); py.FS.mkdir("/pkg/forcetrace");
+    for (const f of FILES) {
+      const r = await fetch(`forcetrace/${f}.py`);
+      if (!r.ok) throw new Error(`could not fetch forcetrace/${f}.py`);
+      py.FS.writeFile(`/pkg/forcetrace/${f}.py`, await r.text());
+    }
+    py.runPython(`
+import sys, io, base64, contextlib
+sys.path.insert(0, "/pkg")
+from forcetrace.io import load
+from forcetrace.metrics import analyze, Params
+from forcetrace.cli import table
+from forcetrace.plot import run_plot
+from forcetrace.viz import contact_map
+
+def b64(p):
+    return base64.b64encode(open(p, "rb").read()).decode()
+
+def run(path, title):
+    d = load(path)
+    p = Params()
+    m = analyze(d, p)
+    run_plot(d, m, "/tmp/force.png", title, None, p)
+    try:
+        contact_map(d, m, "/tmp/map.png", None, 0.0105, title, 0.01)
+        mp = b64("/tmp/map.png")
+    except Exception:
+        mp = ""          # no tip x/y columns in this log: the map is skipped
+    return table(m, title), b64("/tmp/force.png"), mp
+`);
+    $("status").textContent = "Ready.";
+    window.pyReady = true;
+  } catch (e) { $("status").innerHTML = `<span class="err">Could not start Python: ${e.message}</span>`; }
+}
+
+async function analyze(name, text) {
+  if (!py) { $("status").textContent = "Python is still loading."; return; }
+  $("status").textContent = "Analysing...";
+  try {
+    py.FS.writeFile("/tmp/in.csv", text);
+    const res = py.globals.get("run")("/tmp/in.csv", name).toJs();
+    $("title").textContent = name;
+    $("report").textContent = res[0];
+    $("plot").src = "data:image/png;base64," + res[1];
+    $("map").src = res[2] ? "data:image/png;base64," + res[2] : ""; $("map").hidden = !res[2];
+    $("out").hidden = false;
+    $("status").textContent = "Done.";
+  } catch (e) {
+    const msg = String(e.message || e).split("\n").filter(l => l.trim()).pop().replace("/tmp/in.csv", name);
+    $("status").innerHTML = `<span class="err">${msg.replace(/</g, "&lt;")}</span>`;
+    $("out").hidden = true;
+  }
+}
+
+$("file").addEventListener("change", async ev => { const f = ev.target.files[0]; if (f) analyze(f.name, await f.text()); });
+const EX = { spiral: "gazebo_ur3_off4mm_spiral", plain: "gazebo_ur3_off4mm_plain" };
+for (const k of Object.keys(EX)) $("ex-" + k).addEventListener("click", async () => {
+  const r = await fetch(`examples/${EX[k]}.csv`);
+  if (r.ok) analyze(`${EX[k]}.csv`, await r.text());
+});
+boot();
+</script>
+</body>
+</html>
