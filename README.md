@@ -35,7 +35,7 @@ forcetrace --version
 forcetrace animate examples/data/gazebo_ur3_off4mm_spiral.csv --hole 0.28 0.14 --out run.gif
 ```
 
-Your own CSV needs a time column and a force column (`f_axial`, `f_lateral` or `force`); other headers can be mapped with `--cols name=header`. For example, a force column called `force_n` is not recognised on its own: use `forcetrace analyze press.csv --cols force=force_n`. Add `--json -` to any `analyze` or `compare` for strict JSON on stdout (non-finite values become `null`), and `python3 -m forcetrace` works without installing the script.
+Your own CSV needs a time column and a force column (`f_axial`, `f_lateral` or `force`); other headers can be mapped with `--cols name=header`. A column called `force_n` is picked up automatically; for any other name, use for example `forcetrace analyze press.csv --cols force=my_force_column`. Add `--json -` to any `analyze` or `compare` for strict JSON on stdout (non-finite values become `null`), and `python3 -m forcetrace` works without installing the script.
 
 ## In the browser
 

@@ -9,7 +9,7 @@ ALIASES = {
     "t": ["t", "time", "stamp", "timestamp", "sec"],
     "f_axial": ["f_axial", "fz", "force_z", "f_z", "axial"],
     "f_lateral": ["f_lateral", "fxy", "force_xy", "f_xy", "lateral"],
-    "force": ["force", "f", "f_mag", "force_norm", "fnorm"],
+    "force": ["force", "f", "f_mag", "force_norm", "fnorm", "force_n"],
     "depth": ["depth", "insertion_depth", "d"],
     "z": ["z", "tip_z", "pos_z"],
     "x": ["x", "tip_x", "pos_x"],

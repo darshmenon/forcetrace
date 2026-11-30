@@ -110,3 +110,11 @@ def test_measured_columns_win_unless_commanded_is_asked_for(tmp_path):
     assert "f_meas_axial" not in d
     c = load(path, kind="commanded")
     assert c["_kind"] == "commanded" and list(c["f_axial"]) == [5, 6, 7] and "f_cmd" not in c
+
+
+def test_force_n_header_is_recognised(tmp_path):
+    from forcetrace.io import load
+    p = tmp_path / "f.csv"
+    p.write_text("t,force_n\n0,0\n0.1,2\n0.2,5\n")
+    d = load(str(p))
+    assert "force" in d
