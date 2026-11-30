@@ -118,3 +118,20 @@ def test_force_n_header_is_recognised(tmp_path):
     p.write_text("t,force_n\n0,0\n0.1,2\n0.2,5\n")
     d = load(str(p))
     assert "force" in d
+
+
+def test_blank_lines_only_is_a_clean_error(tmp_path):
+    import pytest
+    from forcetrace.io import load
+    p = tmp_path / "blank.csv"
+    p.write_text("t,fz\n\n\n")
+    with pytest.raises(ValueError, match="no data rows"):
+        load(str(p))
+
+
+def test_blank_lines_between_rows_and_utf8_bom(tmp_path):
+    from forcetrace.io import load
+    p = tmp_path / "bom.csv"
+    p.write_bytes(b"\xef\xbb\xbft,fz\n0,1\n\n1,2\n  , \n")
+    d = load(str(p))
+    assert list(d["t"]) == [0.0, 1.0]

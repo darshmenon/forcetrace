@@ -56,8 +56,8 @@ def load(path, cols=None, kind=None):
         raise ValueError(f"force kind must be one of {', '.join(KINDS)}, not '{kind}'")
     cols = cols or {}
     try:
-        with open(path, newline="") as f:
-            rows = list(csv.reader(f))
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
     except FileNotFoundError:
         raise ValueError(f"{path}: file not found") from None
     except IsADirectoryError:
