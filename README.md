@@ -2,20 +2,11 @@
 
 [![CI](https://github.com/darshmenon/forcetrace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darshmenon/forcetrace/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/darshmenon/forcetrace)](https://github.com/darshmenon/forcetrace/releases) [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE) ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
-Contact-force metrics and plots for robot manipulation runs. Point it at a CSV from a peg-in-hole (or any press, insert, or push) run and get peak force, impulse, time in contact, insertion time, jam detection, overshoot and settling time, plus an annotated plot, a top-down contact map, an animated GIF and a one-file HTML dashboard. No ROS needed: numpy and matplotlib only.
+**Use it when** your robot tried to insert or press something and you want to know whether it worked or jammed, and how hard it pushed.
 
-![Gazebo 4 mm spiral search, animated](docs/animate_gazebo_spiral.gif)
+**What it does:** turns a force log (a CSV file: one row per moment, with time and force columns) into peak force, contact time, jam warnings and plots. The inserted / jammed verdict also needs a depth column; without one it says `NO DEPTH DATA`. No robot or ROS needed.
 
-## Quick start
-
-```bash
-pip install git+https://github.com/darshmenon/forcetrace.git      # Python 3.10+, installs the `forcetrace` command
-forcetrace --version
-
-git clone https://github.com/darshmenon/forcetrace.git && cd forcetrace    # the example logs live in the repo
-forcetrace analyze examples/data/gazebo_ur3_off4mm_spiral.csv
-forcetrace animate examples/data/gazebo_ur3_off4mm_spiral.csv --hole 0.28 0.14 --out run.gif
-```
+**What you get back:**
 
 ```
 gazebo_ur3_off4mm_spiral.csv
@@ -25,7 +16,26 @@ gazebo_ur3_off4mm_spiral.csv
   ...
 ```
 
-Your own CSV needs a time column and a force column (`f_axial`, `f_lateral` or `force`); other headers can be mapped with `--cols`. Add `--json -` to any `analyze` or `compare` for strict JSON on stdout (non-finite values become `null`), and `python3 -m forcetrace` works without installing the script.
+**First command** (Python 3.10+; not on PyPI; the example logs live in the repo):
+
+```bash
+pip install git+https://github.com/darshmenon/forcetrace.git      # installs the `forcetrace` command
+git clone https://github.com/darshmenon/forcetrace.git && cd forcetrace
+forcetrace analyze examples/data/gazebo_ur3_off4mm_spiral.csv
+```
+
+It also draws annotated plots, a top-down contact map, an animated GIF and a one-file HTML dashboard (numpy and matplotlib only).
+
+![Gazebo 4 mm spiral search, animated](docs/animate_gazebo_spiral.gif)
+
+## Quick start
+
+```bash
+forcetrace --version
+forcetrace animate examples/data/gazebo_ur3_off4mm_spiral.csv --hole 0.28 0.14 --out run.gif
+```
+
+Your own CSV needs a time column and a force column (`f_axial`, `f_lateral` or `force`); other headers can be mapped with `--cols name=header`. For example, a force column called `force_n` is not recognised on its own: use `forcetrace analyze press.csv --cols force=force_n`. Add `--json -` to any `analyze` or `compare` for strict JSON on stdout (non-finite values become `null`), and `python3 -m forcetrace` works without installing the script.
 
 ## In the browser
 
@@ -111,6 +121,7 @@ The 233 N row is a finding, not a bug in the tool: the spiral search in that run
 
 ## Limits
 
+- **The metrics assume one contact event per log.** Contact-to-insertion time, overshoot and settling time are measured from the first contact. With repeated contact (for example a walking robot's foot) peak force, impulse and time in contact still add up over the log, but overshoot and settling are not meaningful (52 to 491 % overshoot on simulated per-foot logs), and there are no per-step metrics.
 - **The animation and dashboard need an `x`/`y` position**; without it `map` and `animate` exit 2 with a message, and the dashboard shows force and depth only.
 - **Animated GIFs are 8 s of playback by default** (`--seconds`, `--fps`), so a long run is time-compressed; the cursor shows real log time.
 - **Contact is inferred from force and depth**, so it is only as good as those channels. On commanded-force logs (Gazebo above) "peak force" is what the controller asked for, not what the surface felt.
