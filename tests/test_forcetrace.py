@@ -1,5 +1,6 @@
 import json
 import os
+import re
 
 import numpy as np
 import pytest
@@ -179,3 +180,18 @@ def test_cli_bad_input_exits_2(tmp_path, capsys):
     p = write_csv(tmp_path / "x.csv", ["a", "b"], [(1, 2), (2, 3)])
     assert main(["analyze", p]) == 2
     assert "forcetrace:" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("columns, verdict_text", [(["t", "f_axial"], "NO DEPTH DATA"),
+                                                   (["t", "f_axial", "depth"], "NOT INSERTED")])
+def test_cli_compare_columns_stay_separate(tmp_path, capsys, columns, verdict_text):
+    s = {"t": [0, 1, 2, 3], "f_axial": [0, 1, 1, 0], "depth": [0, 0.001, 0.001, 0]}
+    paths = [write_csv(tmp_path / f"{k}.csv", columns, zip(*(s[c] for c in columns))) for k in ("a", "b")]
+    assert main(["compare", *paths]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    row = next(x for x in lines if x.startswith("verdict"))
+    assert re.split(r"\s{2,}", row) == ["verdict", verdict_text, verdict_text]
+    # every row, the header included, ends its columns at the same positions
+    assert len({len(x) for x in lines}) == 1
+    for x in lines[1:]:
+        assert len(re.split(r"\s{2,}", x)) == 3, x

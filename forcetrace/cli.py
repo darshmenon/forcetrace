@@ -177,17 +177,20 @@ def main(argv=None):
                 d = load(f, cols, a.force_kind)
                 runs.append((os.path.splitext(os.path.basename(f))[0], d, analyze(d, p)))
             names = [r[0] for r in runs]
-            w = max(len(n) for n in names) + 2
             if a.json == "-":
                 sys.stdout.write(dumps({n: m for n, _, m in runs}))
             else:
-                print(f"{'':<24}" + "".join(f"{n:>{max(w, 12)}}" for n in names))
+                rows = [("", names)]
                 for label, key, unit in ROWS:
                     vals = [verdict(r[2]) if key is None else (_fmt(r[2].get(key), "").strip() if key in r[2] else "-")
                             for r in runs]
                     if all(v == "-" for v in vals):
                         continue
-                    print(f"{label + (' (' + unit + ')' if unit else ''):<24}" + "".join(f"{v:>{max(w, 12)}}" for v in vals))
+                    rows.append((label + (f" ({unit})" if unit else ""), vals))
+                lw = max(24, max(len(label) for label, _ in rows) + 2)
+                w = max(12, max(len(v) for _, vals in rows for v in vals) + 2)
+                for label, vals in rows:
+                    print(f"{label:<{lw}}" + "".join(f"{v:>{w}}" for v in vals))
                 if a.json:
                     with open(a.json, "w") as f:
                         f.write(dumps({n: m for n, _, m in runs}))

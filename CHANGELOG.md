@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fixed: in the `compare` table, columns ran together when a value or verdict (`NOT INSERTED`, `NO DEPTH DATA`) was as wide as its column. Column widths now fit the longest cell.
+
 ## 0.3.0
 - `pip install` works from a clean virtualenv, from a clone and from the GitHub URL; the install and the `forcetrace` command were checked in a fresh venv. Python 3.10 or newer is now declared, which is what the dependencies need.
 - `--json` is strict JSON: NaN and inf become `null`, numpy values become plain numbers, output ends in a newline, and `compare --json -` now prints to stdout like `analyze` does.
