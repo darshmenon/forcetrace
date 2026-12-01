@@ -195,3 +195,28 @@ def test_cli_compare_columns_stay_separate(tmp_path, capsys, columns, verdict_te
     assert len({len(x) for x in lines}) == 1
     for x in lines[1:]:
         assert len(re.split(r"\s{2,}", x)) == 3, x
+
+
+def test_touchdowns_debounce_merges_bounce_and_drops_blips():
+    import numpy as np
+    from forcetrace.metrics import touchdowns
+    t = np.arange(0, 2.0, 0.005)
+    f = np.zeros_like(t, dtype=bool)
+    f[(t >= 0.10) & (t < 0.30)] = True              # a real stance
+    f[(t >= 0.31) & (t < 0.40)] = True              # touches again after a 10 ms gap: bounce, merged into the stance
+    f[(t >= 1.00) & (t < 1.01)] = True              # a 10 ms blip: dropped after merging
+    f[(t >= 1.50) & (t < 1.70)] = True              # a second real stance
+    raw, clean = touchdowns(t, f)
+    assert raw == 4 and clean == 2
+    assert touchdowns(t, np.zeros_like(f)) == (0, 0)
+
+
+def test_analyze_reports_duty_factor_and_touchdowns():
+    import numpy as np
+    from forcetrace.metrics import analyze
+    t = np.arange(0, 2.0, 0.005)
+    fa = np.where((t % 0.5) < 0.3, 20.0, 0.0)       # 60% duty, 4 cycles
+    d = {"t": t, "f_axial": fa, "force": np.abs(fa)}
+    m = analyze(d)
+    assert m["duty_factor"] == pytest.approx(0.6, abs=0.02)
+    assert m["touchdowns"] == 4

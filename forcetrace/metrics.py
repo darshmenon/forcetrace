@@ -13,11 +13,31 @@ class Params:
     settle_band: float = 0.05     # fraction of steady force
     settle_floor: float = 0.1     # N, minimum band half-width
     surface_z: float = None       # derive depth = surface_z - z when there is no depth column
+    touchdown_gap_s: float = 0.04  # contact breaks shorter than this are bounce, not a new touchdown
+    min_stance_s: float = 0.03     # a contact run shorter than this after merging is not counted as a touchdown
     surface_tol: float = 0.002    # m above the surface within which force counts as contact; None = no depth gate
 
 
 def _trapz(y, x):
     return float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x))) if len(x) > 1 else 0.0
+
+
+def touchdowns(t, touching, gap_s=0.04, min_stance_s=0.03):
+    """(raw, debounced) touchdown counts. A touchdown is the start of a run of contact samples. Debounced: runs
+    separated by a break shorter than gap_s are merged, then runs shorter than min_stance_s are dropped."""
+    tc = np.asarray(touching, dtype=bool)
+    edges = np.diff(np.concatenate([[0], tc.astype(int), [0]]))
+    starts, ends = np.nonzero(edges == 1)[0], np.nonzero(edges == -1)[0] - 1
+    if not len(starts):
+        return 0, 0
+    runs = [[t[a], t[b]] for a, b in zip(starts, ends)]
+    merged = [runs[0]]
+    for a, b in runs[1:]:
+        if a - merged[-1][1] < gap_s:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    return len(runs), sum(1 for a, b in merged if b - a >= min_stance_s)
 
 
 def analyze(d, p=Params()):
@@ -40,6 +60,8 @@ def analyze(d, p=Params()):
     m["contact_threshold_n"] = p.contact_n
     m["contact_depth_gated"] = bool(gated)
     m["time_in_contact_s"] = _trapz(touching.astype(float), t)
+    m["duty_factor"] = m["time_in_contact_s"] / m["duration_s"] if m["duration_s"] > 0 else None
+    m["touchdowns_raw"], m["touchdowns"] = touchdowns(t, touching, p.touchdown_gap_s, p.min_stance_s)
     m["impulse_ns"] = _trapz(np.where(touching, fm, 0.0), t)
     ic = int(np.argmax(touching)) if touching.any() else None
     m["first_contact_t"] = float(t[ic]) if ic is not None else None

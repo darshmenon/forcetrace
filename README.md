@@ -119,6 +119,10 @@ The 233 N row is a finding, not a bug in the tool: the spiral search in that run
 
 ![Gazebo spiral search](docs/gazebo_ur3_spiral.png)
 
+## Gaits and foot bounce
+
+`analyze` also prints the duty factor (fraction of the run in contact) and the number of touchdowns, both raw and debounced. A foot that bounces on touchdown counts many raw touchdowns; the debounced count merges contact breaks shorter than 40 ms and drops contact shorter than 30 ms. On four Go2 trot foot logs (200 Hz, `--contact-n 5`) the raw counts were 55, 27, 47 and 64 against about 25 gait cycles; debounced they were 25, 25, 24 and 25. The 40 ms and 30 ms limits come from that one robot. The insertion metrics (overshoot, settling, jam) still mean nothing for a gait.
+
 ## Limits
 
 - **The metrics assume one contact event per log.** Contact-to-insertion time, overshoot and settling time are measured from the first contact. With repeated contact (for example a walking robot's foot) peak force, impulse and time in contact still add up over the log, but overshoot and settling are not meaningful (52 to 491 % overshoot on simulated per-foot logs), and there are no per-step metrics.

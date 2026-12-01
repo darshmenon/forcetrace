@@ -18,6 +18,9 @@ ROWS = [
     ("peak lateral", "peak_lateral_n", "N"),
     ("impulse in contact", "impulse_ns", "N*s"),
     ("time in contact", "time_in_contact_s", "s"),
+    ("duty factor", "duty_factor", ""),
+    ("touchdowns (debounced)", "touchdowns", ""),
+    ("touchdowns (raw)", "touchdowns_raw", ""),
     ("first contact at", "first_contact_t", "s"),
     ("mean force in contact", "mean_force_in_contact_n", "N"),
     ("max depth", "max_depth_m", "m"),
@@ -54,6 +57,8 @@ def _fmt(v, unit):
         return "-"
     if isinstance(v, bool):
         return "yes" if v else "no"
+    if isinstance(v, int):
+        return str(v)
     return f"{v:.4g} {unit}".strip() if unit in ("m",) else f"{v:.3f} {unit}".strip()
 
 

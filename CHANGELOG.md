@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- `analyze` and `compare` now report `duty_factor` and `touchdowns` (contact breaks under 40 ms merged, runs under 30 ms dropped) next to `touchdowns_raw`. Checked on four Go2 trot foot logs (200 Hz, 5 N threshold): raw counts 55, 27, 47 and 64 against about 25 gait cycles, debounced 25, 25, 24 and 25, so the extra raw touchdowns are foot bounce. Idea and numbers from the quadruped project; the 40 ms and 30 ms limits are not tuned on other robots.
+
+## Unreleased
 - Fixed: in the `compare` table, columns ran together when a value or verdict (`NOT INSERTED`, `NO DEPTH DATA`) was as wide as its column. Column widths now fit the longest cell.
 
 ## 0.3.0
