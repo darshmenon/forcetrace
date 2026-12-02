@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `analyze` adds `cadence_hz` (touchdowns per second) and `interval_cv` (spread of the gaps between debounced touchdowns over their mean), both None under 4 touchdowns. These describe regularity; there is no good-or-bad verdict, because no log of a limping or irregular gait was available to set a limit on. Unit-tested on synthetic contact patterns only, not yet run on the Go2 trot logs.
 - `analyze` and `compare` now report `duty_factor` and `touchdowns` (contact breaks under 40 ms merged, runs under 30 ms dropped) next to `touchdowns_raw`. Checked on four Go2 trot foot logs (200 Hz, 5 N threshold): raw counts 55, 27, 47 and 64 against about 25 gait cycles, debounced 25, 25, 24 and 25, so the extra raw touchdowns are foot bounce. Idea and numbers from the quadruped project; the 40 ms and 30 ms limits are not tuned on other robots.
 
 ## Unreleased

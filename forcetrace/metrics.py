@@ -40,6 +40,32 @@ def touchdowns(t, touching, gap_s=0.04, min_stance_s=0.03):
     return len(runs), sum(1 for a, b in merged if b - a >= min_stance_s)
 
 
+def touchdown_times(t, touching, gap_s=0.04, min_stance_s=0.03):
+    """Start times of the debounced touchdowns (same merging and dropping as `touchdowns`)."""
+    tc = np.asarray(touching, dtype=bool)
+    edges = np.diff(np.concatenate([[0], tc.astype(int), [0]]))
+    starts, ends = np.nonzero(edges == 1)[0], np.nonzero(edges == -1)[0] - 1
+    if not len(starts):
+        return []
+    merged = [[t[starts[0]], t[ends[0]]]]
+    for a, b in zip(starts[1:], ends[1:]):
+        if t[a] - merged[-1][1] < gap_s:
+            merged[-1][1] = t[b]
+        else:
+            merged.append([t[a], t[b]])
+    return [a for a, b in merged if b - a >= min_stance_s]
+
+
+def stride_stats(starts):
+    """(cadence_hz, interval_cv) from touchdown start times: touchdowns per second, and the standard deviation of the
+    gaps between touchdowns over their mean. Both None below 4 touchdowns. A description of regularity, not a verdict."""
+    if len(starts) < 4:
+        return None, None
+    gaps = np.diff(np.asarray(starts, dtype=float))
+    mean = float(gaps.mean())
+    return (1.0 / mean, float(gaps.std() / mean)) if mean > 0 else (None, None)
+
+
 def analyze(d, p=Params()):
     """Metrics dict for a loaded run (see io.load). Values that do not apply are None."""
     t, fa, fm = d["t"], d["f_axial"], d["force"]
@@ -62,6 +88,7 @@ def analyze(d, p=Params()):
     m["time_in_contact_s"] = _trapz(touching.astype(float), t)
     m["duty_factor"] = m["time_in_contact_s"] / m["duration_s"] if m["duration_s"] > 0 else None
     m["touchdowns_raw"], m["touchdowns"] = touchdowns(t, touching, p.touchdown_gap_s, p.min_stance_s)
+    m["cadence_hz"], m["interval_cv"] = stride_stats(touchdown_times(t, touching, p.touchdown_gap_s, p.min_stance_s))
     m["impulse_ns"] = _trapz(np.where(touching, fm, 0.0), t)
     ic = int(np.argmax(touching)) if touching.any() else None
     m["first_contact_t"] = float(t[ic]) if ic is not None else None
