@@ -133,3 +133,19 @@ The 233 N row is a finding, not a bug in the tool: the spiral search in that run
 - **Overshoot is reported only when the steady force exceeds the contact threshold**, and on a landing followed by a light press it can be large (the 4 mm MuJoCo case reports 278%: a 19 N landing against a 5 N press). Read it together with the plot.
 - The depth gate assumes depth 0 is the surface. Logs with another convention need `--no-depth-gate` or a z column with `--surface-z`.
 - Metric choices (peak and mean force, assembly time, success, force energy) follow what insertion benchmarks commonly report; there is no single standard, so thresholds are options.
+
+## Tested on
+
+Only what was actually run (dates are when):
+- 2026-12-19: the unit tests (`python3 -m pytest -q`), 54 pass, Python 3.10 on Ubuntu 22.04, no ROS simulation. Results described elsewhere in this README were produced by the author earlier and were not rerun on this date.
+
+## Works well with
+
+| Repo | How |
+|---|---|
+| [ur-arm-rl](https://github.com/darshmenon/ur-arm-rl) | force logs from RL insert tasks |
+| [isaacsim-ur-rl](https://github.com/darshmenon/isaacsim-ur-rl) | force-aware manipulation logs |
+| [UR3_ROS2_PICK_AND_PLACE](https://github.com/darshmenon/UR3_ROS2_PICK_AND_PLACE) | real or sim force logs |
+| [graspdoc](https://github.com/darshmenon/graspdoc) | uses or checks this repo |
+
+More robotics tools and stacks: [github.com/darshmenon](https://github.com/darshmenon?tab=repositories). If this helps you, a star on the repos you use is appreciated.

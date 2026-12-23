@@ -14,6 +14,7 @@ ALIASES = {
     "z": ["z", "tip_z", "pos_z"],
     "x": ["x", "tip_x", "pos_x"],
     "y": ["y", "tip_y", "pos_y"],
+    "moment": ["moment", "torque", "m_mag", "moment_norm", "tau"],   # magnitude of the contact moment, N m
     "mode": ["mode", "phase", "state"],
     "f_meas_axial": ["f_meas_axial"],      # optional measured columns next to commanded ones
     "f_meas_lateral": ["f_meas_lateral"],
@@ -117,3 +118,48 @@ def load(path, cols=None, kind=None):
         data["f_axial"] = data["force"]
     data["_kind"] = kind
     return data
+
+
+def tare(d, seconds):
+    """Subtract the mean of the first `seconds` of the force channels (sensor bias, tool weight at rest), then rebuild
+    the force magnitude. Returns a new dict. Axial and lateral channels are shifted; a magnitude-only log is shifted
+    from the axial channel."""
+    if seconds <= 0:
+        raise ValueError("tare seconds must be > 0")
+    out = dict(d)
+    m = d["t"] <= d["t"][0] + seconds
+    if not m.any():
+        raise ValueError("tare window holds no samples")
+    for k in ("f_axial", "f_lateral"):
+        if k in out:
+            out[k] = out[k] - out[k][m].mean()
+    out["force"] = np.hypot(out["f_axial"], out["f_lateral"]) if "f_lateral" in out else np.abs(out["f_axial"])
+    if "moment" in out:
+        out["moment"] = out["moment"] - out["moment"][m].mean()
+    return out
+
+
+def lowpass(d, hz):
+    """Zero-phase single-pole low-pass (forward then backward) on the force and moment channels at cutoff `hz`.
+    Returns a new dict; times are untouched. Needs a roughly uniform sample rate."""
+    if hz <= 0:
+        raise ValueError("lowpass cutoff must be > 0 Hz")
+    t = d["t"]
+    if len(t) < 3:
+        return dict(d)
+    dt = float(np.median(np.diff(t)))
+    alpha = (2 * np.pi * hz * dt) / (2 * np.pi * hz * dt + 1.0)
+    def one(x):
+        def run(v):
+            y = np.empty_like(v, dtype=float)
+            y[0] = v[0]
+            for i in range(1, len(v)):
+                y[i] = y[i - 1] + alpha * (v[i] - y[i - 1])
+            return y
+        return run(run(x)[::-1])[::-1]
+    out = dict(d)
+    for k in ("f_axial", "f_lateral", "moment"):
+        if k in out:
+            out[k] = one(out[k])
+    out["force"] = np.hypot(out["f_axial"], out["f_lateral"]) if "f_lateral" in out else np.abs(out["f_axial"])
+    return out

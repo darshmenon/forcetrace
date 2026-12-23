@@ -220,3 +220,15 @@ def test_analyze_reports_duty_factor_and_touchdowns():
     m = analyze(d)
     assert m["duty_factor"] == pytest.approx(0.6, abs=0.02)
     assert m["touchdowns"] == 4
+
+
+def test_cli_analyze_json_has_shared_doctor_schema(tmp_path, capsys):
+    t = synth("insert")
+    p = write_csv(tmp_path / "r.csv", ["t", "f_axial", "depth"], zip(t["t"], t["f_axial"], t["depth"]))
+    assert main(["analyze", p, "--json", "-"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["schema_version"] == 1 and out["tool"] == "forcetrace" and out["version"]
+    assert out["status"] == "ok" and out["exit_code"] == 0 and out["inserted"] is True
+    assert out["findings"] == [{"code": "INSERTED", "severity": "info", "message": "peg inserted",
+                                "evidence": out["findings"][0]["evidence"]}]
+    assert "peak_force_n" in out["findings"][0]["evidence"]

@@ -29,7 +29,9 @@ ROWS = [
     ("contact to insertion", "time_to_insert_s", "s"),
     ("jammed since", "jam_t", "s"),
     ("steady axial force", "steady_force_n", "N"),
+    ("peak moment", "peak_moment_nm", "N m"),
     ("axial overshoot", "overshoot_pct", "%"),
+    ("lateral/axial (median)", "lateral_axial_ratio", ""),
     ("settling time", "settling_time_s", "s"),
 ]
 
@@ -50,6 +52,20 @@ def _plain(v):
 def dumps(obj):
     """Strict JSON (never NaN or Infinity), 2-space indent, trailing newline, key order as produced."""
     return json.dumps(_plain(obj), indent=2, allow_nan=False) + "\n"
+
+
+def with_shared(m):
+    """Metrics plus the shared doctor schema (ros2-doctor-tools/docs/json_schema.md); findings come from the verdict.
+    exit_code is 0 because analyze never fails on a bad verdict."""
+    from forcetrace import _doctor_json as dj
+    v = verdict(m)
+    code, level, msg = {"INSERTED": ("INSERTED", "INFO", "peg inserted"),
+                        "JAMMED": ("JAMMED", "ERROR", "peg jammed in contact"),
+                        "UNFINISHED": ("UNFINISHED", "WARN", "jammed when the log ended"),
+                        "NOT INSERTED": ("NOT_INSERTED", "WARN", "peg did not reach insertion depth")}.get(
+        v, ("NO_DEPTH_DATA", "WARN", "no depth data, insertion not judged"))
+    ev = {k: m[k] for k in ("peak_force_n", "max_depth_m", "jam_t", "insertion_t") if m.get(k) is not None}
+    return dict(m, **dj.shared_fields("forcetrace", __version__, [dj.finding(code, level, msg, ev)], 0))
 
 
 def _fmt(v, unit):
@@ -77,6 +93,15 @@ def _params(a):
                   surface_tol=None if a.no_depth_gate else a.surface_tol)
 
 
+def _prep(a, d):
+    from forcetrace.io import lowpass, tare
+    if getattr(a, "tare", None):
+        d = tare(d, a.tare)
+    if getattr(a, "lowpass", None):
+        d = lowpass(d, a.lowpass)
+    return d
+
+
 def _modes(spec):
     out = {}
     for part in (spec or "").split(","):
@@ -97,6 +122,8 @@ def _common(sp):
     sp.add_argument("--surface-tol", type=float, default=0.002,
                     help="with a depth column, force only counts as contact within this many m above the surface [0.002]")
     sp.add_argument("--no-depth-gate", action="store_true", help="count any axial force above --contact-n as contact")
+    sp.add_argument("--tare", type=float, metavar="S", help="subtract the mean force of the first S seconds (bias, tool weight at rest)")
+    sp.add_argument("--lowpass", type=float, metavar="HZ", help="zero-phase low-pass on force and moment at this cutoff (10 Hz is typical)")
     sp.add_argument("--surface-z", type=float, help="derive depth = surface_z - z when there is no depth column")
 
 
@@ -143,20 +170,20 @@ def main(argv=None):
     try:
         cols, p = parse_cols(a.cols), _params(a)
         if a.cmd == "analyze":
-            d = load(a.csv, cols, a.force_kind)
+            d = _prep(a, load(a.csv, cols, a.force_kind))
             m = analyze(d, p)
             if a.json == "-":
-                sys.stdout.write(dumps(m))
+                sys.stdout.write(dumps(with_shared(m)))
             else:
                 print(table(m, os.path.basename(a.csv)))
                 if a.json:
                     with open(a.json, "w") as f:
-                        f.write(dumps(m))
+                        f.write(dumps(with_shared(m)))
             if a.plot:
                 from forcetrace.plot import run_plot
                 run_plot(d, m, a.plot, a.title or os.path.splitext(os.path.basename(a.csv))[0], _modes(a.modes), p)
         elif a.cmd in ("map", "animate"):
-            d = load(a.csv, cols, a.force_kind)
+            d = _prep(a, load(a.csv, cols, a.force_kind))
             m = analyze(d, p)
             name = a.title or os.path.splitext(os.path.basename(a.csv))[0]
             if a.cmd == "map":
@@ -170,7 +197,7 @@ def main(argv=None):
             from forcetrace.dashboard import write_dashboard
             runs = []
             for f in a.csv:
-                d = load(f, cols, a.force_kind)
+                d = _prep(a, load(f, cols, a.force_kind))
                 runs.append((os.path.splitext(os.path.basename(f))[0], d, analyze(d, p)))
             write_dashboard(runs, a.out, a.hole, a.hole_half - a.peg_radius, a.title or "forcetrace dashboard")
             print(f"{a.out}: {len(runs)} runs")
@@ -179,7 +206,7 @@ def main(argv=None):
                 raise ValueError("compare needs at least two CSV files")
             runs = []
             for f in a.csv:
-                d = load(f, cols, a.force_kind)
+                d = _prep(a, load(f, cols, a.force_kind))
                 runs.append((os.path.splitext(os.path.basename(f))[0], d, analyze(d, p)))
             names = [r[0] for r in runs]
             if a.json == "-":

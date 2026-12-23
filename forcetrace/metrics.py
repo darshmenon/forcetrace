@@ -15,6 +15,7 @@ class Params:
     surface_z: float = None       # derive depth = surface_z - z when there is no depth column
     touchdown_gap_s: float = 0.04  # contact breaks shorter than this are bounce, not a new touchdown
     min_stance_s: float = 0.03     # a contact run shorter than this after merging is not counted as a touchdown
+    min_steady_n: float = 1.0     # overshoot % is reported only above this steady force (a landing then a light press reads absurd)
     surface_tol: float = 0.002    # m above the surface within which force counts as contact; None = no depth gate
 
 
@@ -56,6 +57,36 @@ def touchdown_times(t, touching, gap_s=0.04, min_stance_s=0.03):
     return [a for a, b in merged if b - a >= min_stance_s]
 
 
+def touchdown_runs(t, touching, gap_s=0.04, min_stance_s=0.03):
+    """[(start_index, end_index)] of the debounced touchdowns, same merging and dropping as `touchdowns`."""
+    tc = np.asarray(touching, dtype=bool)
+    edges = np.diff(np.concatenate([[0], tc.astype(int), [0]]))
+    starts, ends = np.nonzero(edges == 1)[0], np.nonzero(edges == -1)[0] - 1
+    if not len(starts):
+        return []
+    merged = [[starts[0], ends[0]]]
+    for a, b in zip(starts[1:], ends[1:]):
+        if t[a] - t[merged[-1][1]] < gap_s:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    return [(a, b) for a, b in merged if t[b] - t[a] >= min_stance_s]
+
+
+def per_touchdown(d, touching, p=Params()):
+    """One dict per touchdown: start time, stance duration, peak force, impulse, and the first-peak overshoot over the
+    stance's own median force. For repeated contact (walking feet); a single insertion has one entry."""
+    t, fm = d["t"], d["force"]
+    out = []
+    for a, b in touchdown_runs(t, touching, p.touchdown_gap_s, p.min_stance_s):
+        seg = fm[a:b + 1]
+        steady = float(np.median(seg))
+        out.append({"t": float(t[a]), "stance_s": float(t[b] - t[a]), "peak_force_n": float(seg.max()),
+                    "impulse_ns": _trapz(seg, t[a:b + 1]),
+                    "overshoot_pct": float(max(0.0, (seg.max() - steady) / steady * 100.0)) if steady >= p.min_steady_n else None})
+    return out
+
+
 def stride_stats(starts):
     """(cadence_hz, interval_cv) from touchdown start times: touchdowns per second, and the standard deviation of the
     gaps between touchdowns over their mean. Both None below 4 touchdowns. A description of regularity, not a verdict."""
@@ -76,6 +107,8 @@ def analyze(d, p=Params()):
     m["peak_force_n"] = float(fm.max())
     m["peak_force_t"] = float(t[fm.argmax()])
     m["peak_axial_n"] = float(fa.max())
+    if "moment" in d:
+        m["peak_moment_nm"] = float(np.abs(d["moment"]).max())
     if "f_lateral" in d:
         m["peak_lateral_n"] = float(d["f_lateral"].max())
 
@@ -89,8 +122,12 @@ def analyze(d, p=Params()):
     m["duty_factor"] = m["time_in_contact_s"] / m["duration_s"] if m["duration_s"] > 0 else None
     m["touchdowns_raw"], m["touchdowns"] = touchdowns(t, touching, p.touchdown_gap_s, p.min_stance_s)
     m["cadence_hz"], m["interval_cv"] = stride_stats(touchdown_times(t, touching, p.touchdown_gap_s, p.min_stance_s))
+    m["touchdown_stats"] = per_touchdown(d, touching, p)
     m["impulse_ns"] = _trapz(np.where(touching, fm, 0.0), t)
     ic = int(np.argmax(touching)) if touching.any() else None
+    m["lateral_axial_ratio"] = None   # median |lateral| / axial while touching: a high value hints at wedging, not a verdict
+    if "f_lateral" in d and touching.any():
+        m["lateral_axial_ratio"] = float(np.median(np.abs(d["f_lateral"][touching]) / np.maximum(fa[touching], 1e-9)))
     m["first_contact_t"] = float(t[ic]) if ic is not None else None
     m["mean_force_in_contact_n"] = float(fm[touching].mean()) if touching.any() else None
 
@@ -122,6 +159,8 @@ def analyze(d, p=Params()):
             if stuck.any():
                 k = int(np.argmax(stuck))
                 m["jammed"], m["jam_t"] = True, float(t[k])
+    # a jam first seen within the last jam_time of the log may be a search still in progress
+    m["unfinished"] = bool(m["jammed"] and (t[-1] - m["jam_t"]) < 2 * p.jam_time)
 
     # overshoot and settling of the axial force on the contact segment (first contact until insertion / end)
     m["steady_force_n"] = m["overshoot_pct"] = m["settling_time_s"] = None
@@ -132,7 +171,8 @@ def analyze(d, p=Params()):
             tail = seg[int(len(seg) * 0.8):]
             steady = float(np.median(tail))
             m["steady_force_n"] = steady
-            if steady > p.contact_n:
+            m["overshoot_n"] = float(max(0.0, seg.max() - steady))
+            if steady >= max(p.contact_n, p.min_steady_n):
                 m["overshoot_pct"] = float(max(0.0, (seg.max() - steady) / steady * 100.0))
                 band = max(p.settle_band * steady, p.settle_floor)
                 out = np.nonzero(np.abs(seg - steady) > band)[0]
@@ -145,7 +185,7 @@ def verdict(m):
     if m.get("inserted"):
         return "INSERTED"
     if m.get("jammed"):
-        return "JAMMED"
+        return "UNFINISHED" if m.get("unfinished") else "JAMMED"
     if m.get("inserted") is False:
         return "NOT INSERTED"
     return "NO DEPTH DATA"
