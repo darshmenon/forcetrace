@@ -67,3 +67,18 @@ def test_tare_lowpass_and_moment(tmp_path):
     import pytest
     with pytest.raises(ValueError):
         tare(d, 0)
+
+
+def test_success_summary_counts_and_interval():
+    from forcetrace.metrics import success_summary, wilson
+    ms = [{"inserted": True}] * 3 + [{"inserted": False, "jammed": True}] * 2 + [{}]
+    s = success_summary(ms)
+    assert "3/5" in s and "60%" in s and "1 without depth data" in s
+    lo, hi = wilson(3, 5)
+    assert 0.2 < lo < 0.3 and 0.8 < hi < 0.9
+
+
+def test_success_summary_empty():
+    from forcetrace.metrics import success_summary, wilson
+    assert "no run" in success_summary([{}])
+    assert wilson(0, 0) == (0.0, 1.0)

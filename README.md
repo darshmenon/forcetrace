@@ -47,7 +47,7 @@ Your own CSV needs a time column and a force column (`f_axial`, `f_lateral` or `
 pip install -e .                                   # from a clone, for development (pip install -e ".[test]" then pytest)
 forcetrace analyze run.csv --plot run.png --json run.json
 forcetrace analyze run.csv --modes 0:descend,1:search,2:insert --plot run.png   # label task phases (needs a mode column)
-forcetrace compare a.csv b.csv c.csv --out compare.png --logy
+forcetrace compare a.csv b.csv c.csv --out compare.png --logy   # table, plus "inserted k/n" with a 95% Wilson interval on stderr
 forcetrace analyze run.csv --cols t=time,f_axial=Fz,f_lateral=Fxy,depth=d        # map your own headers
 forcetrace map run.csv --hole 0.28 0.14 --out map.png                            # top-down, colour = force
 forcetrace animate run.csv --hole 0.28 0.14 --out run.gif                        # path + force vs time, with phase bands

@@ -7,7 +7,7 @@ import sys
 
 from forcetrace import __version__
 from forcetrace.io import load, parse_cols
-from forcetrace.metrics import Params, analyze, verdict
+from forcetrace.metrics import Params, analyze, success_summary, verdict
 from forcetrace.viz import HOLE_HALF, PEG_R
 
 ROWS = [
@@ -223,6 +223,7 @@ def main(argv=None):
                 w = max(12, max(len(v) for _, vals in rows for v in vals) + 2)
                 for label, vals in rows:
                     print(f"{label:<{lw}}" + "".join(f"{v:>{w}}" for v in vals))
+                print(success_summary([r[2] for r in runs]), file=sys.stderr)
                 if a.json:
                     with open(a.json, "w") as f:
                         f.write(dumps({n: m for n, _, m in runs}))

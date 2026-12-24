@@ -1,3 +1,4 @@
+import math
 """Contact-force metrics for one run. Pure numpy."""
 from dataclasses import dataclass
 
@@ -179,6 +180,31 @@ def analyze(d, p=Params()):
                 m["settling_time_s"] = float(seg_t[out[-1] + 1] - seg_t[0]) if len(out) and out[-1] + 1 < len(seg) \
                     else (0.0 if not len(out) else None)
     return m
+
+
+def wilson(k, n, z=1.96):
+    """95% Wilson interval for k successes in n runs."""
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def success_summary(metrics_list):
+    """One line: runs inserted out of runs with a verdict, with a 95% Wilson interval.
+    Runs with NO DEPTH DATA are left out of the count."""
+    vs = [verdict(m) for m in metrics_list]
+    n = sum(v != "NO DEPTH DATA" for v in vs)
+    k = sum(v == "INSERTED" for v in vs)
+    if n == 0:
+        return "inserted: no run has depth data"
+    lo, hi = wilson(k, n)
+    skipped = len(vs) - n
+    extra = f", {skipped} without depth data left out" if skipped else ""
+    return f"inserted: {k}/{n} ({100 * k / n:.0f}%, 95% Wilson interval {100 * lo:.0f}-{100 * hi:.0f}%){extra}"
 
 
 def verdict(m):
