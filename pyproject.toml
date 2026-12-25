@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "forcetrace"
-version = "0.3.0"
+version = "0.4.0"
 description = "Contact-force metrics and plots for robot manipulation runs (peg-in-hole and similar)."
-readme = "README.md"
+dynamic = ["readme"]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "darshmenon" }]
