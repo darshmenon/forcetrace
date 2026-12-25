@@ -16,10 +16,10 @@ gazebo_ur3_off4mm_spiral.csv
   ...
 ```
 
-**First command** (Python 3.10+; not on PyPI; the example logs live in the repo):
+**First command** (Python 3.10+; the example logs live in the repo):
 
 ```bash
-pip install git+https://github.com/darshmenon/forcetrace.git      # installs the `forcetrace` command
+pip install forcetrace                                           # installs the `forcetrace` command
 git clone https://github.com/darshmenon/forcetrace.git && cd forcetrace
 forcetrace analyze examples/data/gazebo_ur3_off4mm_spiral.csv
 ```
