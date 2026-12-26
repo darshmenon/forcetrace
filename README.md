@@ -89,7 +89,7 @@ The Gazebo map shows something the force plot does not: the peg ended about 1.7 
 | `jammed since` | never inserted, and in contact for `--jam-time` (3 s) with under 1 mm of depth gained |
 | `steady axial force`, `axial overshoot`, `settling time` | median axial force over the last 20% of the contact segment, how far the peak exceeds it, and when the force stays within 5% (at least 0.1 N) of it |
 
-Input columns (case-insensitive, or map them with `--cols`): `t` (`time`), `f_axial` (`fz`), `f_lateral` (`fxy`), `force` (magnitude; derived from the other two when absent), `depth`, `z` (with `--surface-z`), `x` and `y` (for `map`, `animate`, `dashboard`), `mode`. Depth is 0 at the hole's top face and negative above it. Bad input exits 2 and names the headers it found.
+Input columns (case-insensitive, or map them with `--cols`): `t` (`time`), `f_axial` (`fz`), `f_lateral` (`fxy`), `force` (magnitude; derived from the other two when absent), `depth`, `z` (with `--surface-z`), `x` and `y` (for `map`, `animate`, `dashboard`), `mode`, and torque in N m: either a magnitude (`moment`, `torque`) or axes (`mx`, `my`, `mz`, also `torque_x`, `tau_x`), reported as `peak moment`. `--tare S` subtracts the mean of the first S seconds from force and torque, and `--lowpass HZ` filters both. Depth is 0 at the hole's top face and negative above it. Bad input exits 2 and names the headers it found.
 
 ## Results on the UR3 peg-in-hole logs
 

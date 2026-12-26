@@ -1,3 +1,4 @@
+import pytest
 
 
 def test_stride_stats_regular_vs_irregular():
@@ -67,6 +68,29 @@ def test_tare_lowpass_and_moment(tmp_path):
     import pytest
     with pytest.raises(ValueError):
         tare(d, 0)
+
+
+def test_torque_axis_columns_give_peak_moment(tmp_path):
+    import numpy as np
+    from forcetrace.io import load, lowpass, tare
+    from forcetrace.metrics import analyze
+    p = tmp_path / "t.csv"
+    rows = [f"{i * 0.01},1.0,{0.5 + (0.3 if i == 80 else 0)},{0.4 if i == 80 else 0},0" for i in range(100)]
+    p.write_text("t,fz,mx,my,mz\n" + "\n".join(rows))
+    d = load(str(p))
+    assert analyze(d)["peak_moment_nm"] == np.float64(np.hypot(0.8, 0.4))
+    d2 = tare(d, 0.5)                    # the 0.5 N m bias on mx goes away before the magnitude is taken
+    assert abs(analyze(d2)["peak_moment_nm"] - 0.5) < 1e-9 and np.allclose(d2["moment"][:50], 0)
+    assert analyze(lowpass(d2, 5.0))["peak_moment_nm"] < 0.5
+
+
+@pytest.mark.parametrize("flag", ["--tare", "--lowpass"])
+def test_cli_rejects_zero_filter_values(tmp_path, capsys, flag):
+    from forcetrace.cli import main
+    p = tmp_path / "z.csv"
+    p.write_text("t,fz\n0,1\n0.1,1\n0.2,1\n")
+    assert main(["analyze", str(p), flag, "0"]) == 2
+    assert "must be > 0" in capsys.readouterr().err
 
 
 def test_success_summary_counts_and_interval():

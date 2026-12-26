@@ -15,10 +15,15 @@ ALIASES = {
     "x": ["x", "tip_x", "pos_x"],
     "y": ["y", "tip_y", "pos_y"],
     "moment": ["moment", "torque", "m_mag", "moment_norm", "tau"],   # magnitude of the contact moment, N m
+    "moment_x": ["moment_x", "torque_x", "mx", "m_x", "tau_x"],    # per-axis torque, N m
+    "moment_y": ["moment_y", "torque_y", "my", "m_y", "tau_y"],
+    "moment_z": ["moment_z", "torque_z", "mz", "m_z", "tau_z"],
     "mode": ["mode", "phase", "state"],
     "f_meas_axial": ["f_meas_axial"],      # optional measured columns next to commanded ones
     "f_meas_lateral": ["f_meas_lateral"],
 }
+
+MOMENT_AXES = ("moment_x", "moment_y", "moment_z")
 
 KINDS = ("commanded", "measured", "simulated")
 
@@ -43,8 +48,15 @@ def parse_cols(spec):
     return out
 
 
+def _moment_norm(d):
+    """Magnitude of whichever torque axes the log has."""
+    return np.sqrt(sum(d[k] ** 2 for k in MOMENT_AXES if k in d))
+
+
 def load(path, cols=None, kind=None):
-    """Read a CSV into {'t', 'f_axial'?, 'f_lateral'?, 'force'?, 'depth'?, 'z'?, 'x'?, 'y'?, 'mode'?} float arrays.
+    """Read a CSV into {'t', 'f_axial'?, 'f_lateral'?, 'force'?, 'depth'?, 'z'?, 'x'?, 'y'?, 'mode'?,
+    'moment'?, 'moment_x'?, 'moment_y'?, 'moment_z'?} float arrays. Without a moment column, 'moment' is the magnitude
+    of the torque axes present.
 
     kind says what the force is: 'commanded' (controller spring force), 'measured' (sensor) or 'simulated'
     (contact force from a simulator); it only labels plots. If the CSV has f_meas_axial / f_meas_lateral columns they
@@ -116,6 +128,8 @@ def load(path, cols=None, kind=None):
         data["force"] = np.hypot(a, l)
     if "f_axial" not in data:
         data["f_axial"] = data["force"]
+    if "moment" not in data and any(k in data for k in MOMENT_AXES):
+        data["moment"] = _moment_norm(data)
     data["_kind"] = kind
     return data
 
@@ -134,8 +148,11 @@ def tare(d, seconds):
         if k in out:
             out[k] = out[k] - out[k][m].mean()
     out["force"] = np.hypot(out["f_axial"], out["f_lateral"]) if "f_lateral" in out else np.abs(out["f_axial"])
-    if "moment" in out:
-        out["moment"] = out["moment"] - out["moment"][m].mean()
+    axes = [k for k in MOMENT_AXES if k in out]
+    for k in axes or (["moment"] if "moment" in out else []):
+        out[k] = out[k] - out[k][m].mean()
+    if axes:                      # tare each axis, then take the magnitude; taring a magnitude would be wrong
+        out["moment"] = _moment_norm(out)
     return out
 
 
@@ -158,8 +175,10 @@ def lowpass(d, hz):
             return y
         return run(run(x)[::-1])[::-1]
     out = dict(d)
-    for k in ("f_axial", "f_lateral", "moment"):
+    for k in ("f_axial", "f_lateral", "moment") + MOMENT_AXES:
         if k in out:
             out[k] = one(out[k])
+    if any(k in out for k in MOMENT_AXES):
+        out["moment"] = _moment_norm(out)
     out["force"] = np.hypot(out["f_axial"], out["f_lateral"]) if "f_lateral" in out else np.abs(out["f_axial"])
     return out

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Per-axis torque columns (`mx`/`my`/`mz`, `torque_x`, `tau_x` and similar) are loaded; `peak moment` is the largest magnitude. `--tare` and `--lowpass` work on each axis before the magnitude is taken.
+- Fixed: `--tare 0` and `--lowpass 0` were silently ignored; they now exit 2 with a message.
+
 ## 0.4.0
 - `compare` prints one summary line on stderr under the table: runs inserted out of runs with depth data, with a 95% Wilson interval (runs with no depth data are left out). The table on stdout is unchanged.
 - `analyze` adds `cadence_hz` (touchdowns per second) and `interval_cv` (spread of the gaps between debounced touchdowns over their mean), both None under 4 touchdowns. These describe regularity; there is no good-or-bad verdict, because no log of a limping or irregular gait was available to set a limit on. Unit-tested on synthetic contact patterns only, not yet run on the Go2 trot logs.

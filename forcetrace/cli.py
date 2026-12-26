@@ -95,9 +95,9 @@ def _params(a):
 
 def _prep(a, d):
     from forcetrace.io import lowpass, tare
-    if getattr(a, "tare", None):
+    if a.tare is not None:
         d = tare(d, a.tare)
-    if getattr(a, "lowpass", None):
+    if a.lowpass is not None:
         d = lowpass(d, a.lowpass)
     return d
 
@@ -122,7 +122,8 @@ def _common(sp):
     sp.add_argument("--surface-tol", type=float, default=0.002,
                     help="with a depth column, force only counts as contact within this many m above the surface [0.002]")
     sp.add_argument("--no-depth-gate", action="store_true", help="count any axial force above --contact-n as contact")
-    sp.add_argument("--tare", type=float, metavar="S", help="subtract the mean force of the first S seconds (bias, tool weight at rest)")
+    sp.add_argument("--tare", type=float, metavar="S",
+                    help="subtract the mean force and torque of the first S seconds (bias, tool weight at rest)")
     sp.add_argument("--lowpass", type=float, metavar="HZ", help="zero-phase low-pass on force and moment at this cutoff (10 Hz is typical)")
     sp.add_argument("--surface-z", type=float, help="derive depth = surface_z - z when there is no depth column")
 
